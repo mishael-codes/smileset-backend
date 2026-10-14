@@ -2,6 +2,24 @@ import { loadEnv, defineConfig } from '@medusajs/framework/utils'
 
 loadEnv(process.env.NODE_ENV || 'development', process.cwd())
 
+if (process.env.NODE_ENV === "production") {
+  const requiredProductionSecrets = [
+    "DATABASE_URL",
+    "JWT_SECRET",
+    "COOKIE_SECRET",
+    "PAYSTACK_SECRET_KEY",
+  ];
+  const missingSecrets = requiredProductionSecrets.filter(
+    (name) => !process.env[name],
+  );
+
+  if (missingSecrets.length > 0) {
+    throw new Error(
+      `Missing required production configuration: ${missingSecrets.join(", ")}`,
+    );
+  }
+}
+
 module.exports = defineConfig({
   projectConfig: {
     databaseUrl: process.env.DATABASE_URL,
@@ -14,6 +32,15 @@ module.exports = defineConfig({
     }
   },
   modules: [
+    {
+      resolve: "./src/modules/booking",
+    },
+    {
+      resolve: "./src/modules/service",
+    },
+    {
+      resolve: "./src/modules/commerce",
+    },
     {
       resolve: "@medusajs/medusa/file",
       options: {

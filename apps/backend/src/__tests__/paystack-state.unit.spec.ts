@@ -1,0 +1,55 @@
+import { describe, expect, it } from "@jest/globals";
+
+import {
+  isPaystackEligibleBooking,
+  shouldReusePendingPaystackPayment,
+} from "../api/store/bookings/payment/route";
+import { validateBookingInput } from "../api/store/bookings/route";
+
+describe("paystack booking state helpers", () => {
+  it("reuses an in-flight payment when the authorization details already exist", () => {
+    const booking = {
+      id: "b_123",
+      payment_status: "pending",
+      payment_reference: "ref_123",
+      payment_authorization_url: "https://paystack.example/checkout",
+      payment_access_code: "access_123",
+    };
+
+    expect(shouldReusePendingPaystackPayment(booking)).toBe(true);
+  });
+
+  it("blocks offline or already failed bookings from Paystack initialization", () => {
+    expect(isPaystackEligibleBooking({ payment_status: "offline" })).toBe(false);
+    expect(isPaystackEligibleBooking({ payment_method: "offline" })).toBe(false);
+    expect(isPaystackEligibleBooking({ payment_status: "failed" })).toBe(false);
+    expect(isPaystackEligibleBooking({ payment_status: "paid" })).toBe(false);
+    expect(isPaystackEligibleBooking({ payment_status: "unpaid" })).toBe(true);
+  });
+
+  it("rejects malformed or stale booking input", () => {
+    expect(
+      validateBookingInput({
+        service_id: "service_1",
+        full_name: "Customer",
+        email: "customer@example.com",
+        phone: "+2348000000000",
+        address: "1 Example Street",
+        booking_date: "not-a-date",
+        booking_time: "10:00",
+      }),
+    ).toBe(false);
+
+    expect(
+      validateBookingInput({
+        service_id: "service_1",
+        full_name: "Customer",
+        email: "customer@example.com",
+        phone: "+2348000000000",
+        address: "1 Example Street",
+        booking_date: "2099-01-01",
+        booking_time: "10:00",
+      }),
+    ).toBe(true);
+  });
+});
