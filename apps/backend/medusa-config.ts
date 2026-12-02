@@ -1,4 +1,4 @@
-import { loadEnv, defineConfig } from '@medusajs/framework/utils'
+import { loadEnv, defineConfig, MedusaError } from '@medusajs/framework/utils'
 
 loadEnv(process.env.NODE_ENV || 'development', process.cwd())
 
@@ -14,9 +14,23 @@ if (process.env.NODE_ENV === "production") {
   );
 
   if (missingSecrets.length > 0) {
-    throw new Error(
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
       `Missing required production configuration: ${missingSecrets.join(", ")}`,
     );
+  }
+  for (const name of ["JWT_SECRET", "COOKIE_SECRET", "PAYSTACK_SECRET_KEY"]) {
+    if ((process.env[name] || "").length < 32) {
+      throw new MedusaError(MedusaError.Types.INVALID_DATA, `${name} must be at least 32 characters in production`);
+    }
+  }
+  for (const name of ["STORE_CORS", "ADMIN_CORS", "AUTH_CORS"]) {
+    if (!process.env[name] || process.env[name]!.includes("localhost") || process.env[name]!.includes("docs.medusajs.com")) {
+      throw new MedusaError(MedusaError.Types.INVALID_DATA, `${name} must contain only deployed origins in production`);
+    }
+  }
+  if (!process.env.PAYSTACK_CALLBACK_URL?.startsWith("https://")) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "PAYSTACK_CALLBACK_URL must use HTTPS in production");
   }
 }
 

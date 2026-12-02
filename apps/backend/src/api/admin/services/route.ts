@@ -3,6 +3,7 @@ import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 
 import { SERVICE_MODULE } from "../../../modules/service";
 import { COMMERCE_MODULE } from "../../../modules/commerce";
+import { redactForLog } from "../../../lib/security";
 
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
@@ -53,7 +54,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     currency_code: input.currency_code || "ngn",
     duration_minutes: integer(input.duration_minutes, 0),
   });
-  await audit(req, actorId, "service.created", String((service as { id: string }).id), null, service);
+  await audit(req, actorId, "service.created", String((service as { id: string }).id), null, redactForLog(service));
   res.status(201).json({ service });
 }
 

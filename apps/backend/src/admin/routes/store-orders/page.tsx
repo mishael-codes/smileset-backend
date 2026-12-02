@@ -20,13 +20,13 @@ type OrderResponse = { orders: Order[]; count: number; limit: number; offset: nu
 const statuses = ["", "pending_payment", "paid", "processing", "fulfilled", "shipped", "delivered", "cancelled", "refunded", "payment_failed"];
 
 async function fetchOrders(params: URLSearchParams) {
-  const response = await fetch(`/admin/orders?${params.toString()}`, { credentials: "include" });
+  const response = await fetch(`/admin/store-orders?${params.toString()}`, { credentials: "include" });
   if (!response.ok) throw new Error("Unable to load orders");
   return (await response.json()) as OrderResponse;
 }
 
 async function updateOrder(id: string, status: string) {
-  const response = await fetch(`/admin/orders/${id}`, {
+  const response = await fetch(`/admin/store-orders/${id}`, {
     method: "PATCH",
     credentials: "include",
     headers: { "Content-Type": "application/json" },

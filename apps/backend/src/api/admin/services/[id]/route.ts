@@ -3,6 +3,7 @@ import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 
 import { SERVICE_MODULE } from "../../../../modules/service";
 import { COMMERCE_MODULE } from "../../../../modules/commerce";
+import { redactForLog } from "../../../../lib/security";
 
 type ServiceModule = {
   retrieveServiceWithAddons: (id: string) => Promise<Record<string, unknown>>;
@@ -30,7 +31,7 @@ export async function PATCH(req: MedusaRequest, res: MedusaResponse) {
   const serviceModule = req.scope.resolve(SERVICE_MODULE) as ServiceModule;
   const before = await serviceModule.retrieveServiceWithAddons(req.params.id);
   const service = await serviceModule.updateServices({ id: req.params.id, ...input });
-  await audit(req, actorId, "service.updated", req.params.id, before, service);
+  await audit(req, actorId, "service.updated", req.params.id, redactForLog(before), redactForLog(service));
   res.json({ service });
 }
 
@@ -39,7 +40,7 @@ export async function DELETE(req: MedusaRequest, res: MedusaResponse) {
   const serviceModule = req.scope.resolve(SERVICE_MODULE) as ServiceModule;
   const before = await serviceModule.retrieveServiceWithAddons(req.params.id);
   await serviceModule.deleteServices([req.params.id]);
-  await audit(req, actorId, "service.deleted", req.params.id, before, null);
+  await audit(req, actorId, "service.deleted", req.params.id, redactForLog(before), null);
   res.status(204).send();
 }
 

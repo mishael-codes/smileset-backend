@@ -5,6 +5,7 @@ import { COMMERCE_MODULE } from "../../../../modules/commerce";
 
 type CartInput = {
   product_id?: string;
+  variant_id?: string;
   shape?: string;
   size?: string;
   quantity?: number;
@@ -87,6 +88,9 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     }
     const product = products.find((candidate) => candidate.id === item.product_id);
     const variant = product?.variants?.find((candidate) => {
+      if (item.variant_id) {
+        return candidate.id === item.variant_id;
+      }
       const optionValues = candidate.options?.map((option) => ({
         title: option.option?.title ?? option.title,
         value: option.value,
@@ -98,7 +102,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
         (option) => option.title === "Size" && option.value === item.size,
       );
       const titleMatches = candidate.title === `${item.shape} / ${item.size}`;
-      return (hasShape && hasSize) || titleMatches;
+      const isSingleDefaultVariant =
+        product.variants?.length === 1 &&
+        candidate.title === "Default variant";
+      return (hasShape && hasSize) || titleMatches || isSingleDefaultVariant;
     });
     const price =
       variant?.calculated_price?.calculated_amount ??

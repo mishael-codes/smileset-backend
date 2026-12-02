@@ -2,6 +2,7 @@ import { MedusaError } from "@medusajs/framework/utils";
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 
 import { COMMERCE_MODULE } from "../../../../../modules/commerce";
+import { toPaystackAmount } from "../../../../../lib/paystack";
 
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const { order_id: orderId, reference } = req.body as { order_id?: string; reference?: string };
@@ -30,8 +31,9 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     data?: { status: string; amount: number; currency: string; reference: string; metadata?: { order_id?: string } };
   };
   const payment = result.data;
+  const expectedAmount = toPaystackAmount(order.total);
   if (!response.ok || !result.status || !payment || payment.status !== "success" ||
-      payment.reference !== reference || payment.amount !== order.total ||
+      payment.reference !== reference || payment.amount !== expectedAmount ||
       payment.currency.toLowerCase() !== order.currency_code.toLowerCase() ||
       payment.metadata?.order_id !== order.id) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Paystack payment could not be verified");

@@ -5,8 +5,20 @@ import {
   shouldReusePendingPaystackPayment,
 } from "../api/store/bookings/payment/route";
 import { validateBookingInput } from "../api/store/bookings/route";
+import { toPaystackAmount } from "../lib/paystack";
 
 describe("paystack booking state helpers", () => {
+  it("converts whole NGN amounts to Paystack kobo", () => {
+    expect(toPaystackAmount(1)).toBe(100);
+    expect(toPaystackAmount(12500)).toBe(1_250_000);
+  });
+
+  it("rejects unsafe, fractional, or negative payment amounts", () => {
+    expect(() => toPaystackAmount(1.5)).toThrow();
+    expect(() => toPaystackAmount(-1)).toThrow();
+    expect(() => toPaystackAmount(Number.MAX_SAFE_INTEGER)).toThrow();
+  });
+
   it("reuses an in-flight payment when the authorization details already exist", () => {
     const booking = {
       id: "b_123",

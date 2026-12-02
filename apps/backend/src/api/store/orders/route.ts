@@ -2,6 +2,7 @@ import { MedusaError } from "@medusajs/framework/utils";
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 
 import { COMMERCE_MODULE } from "../../../modules/commerce";
+import { getPaystackConfig, toPaystackAmount } from "../../../lib/paystack";
 
 type PaystackResponse = {
   status: boolean;
@@ -9,18 +10,17 @@ type PaystackResponse = {
   data?: { authorization_url: string; access_code: string; reference: string };
 };
 
-async function initializePaystack(email: string, amount: number, currency: string, orderId: string) {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  const callbackUrl = process.env.PAYSTACK_CALLBACK_URL;
-  if (!secretKey || !callbackUrl) {
-    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Paystack is not configured");
+async function initializePaystack(email: string, amountInNaira: number, currency: string, orderId: string) {
+  const { secretKey, callbackUrl } = getPaystackConfig();
+  if (currency.toLowerCase() !== "ngn") {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Unsupported payment currency");
   }
   const response = await fetch("https://api.paystack.co/transaction/initialize", {
     method: "POST",
     headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       email,
-      amount,
+      amount: toPaystackAmount(amountInNaira),
       currency: currency.toUpperCase(),
       callback_url: callbackUrl,
       metadata: { order_id: orderId },
@@ -67,6 +67,17 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   if (quote.status !== "open" || new Date(quote.expires_at).getTime() <= Date.now()) {
     res.status(409).json({ message: "Checkout quote has expired" });
     return;
+  }
+  if (
+    quote.currency_code?.toLowerCase() !== "ngn" ||
+    !Number.isSafeInteger(quote.subtotal) ||
+    !Number.isSafeInteger(quote.shipping) ||
+    !Number.isSafeInteger(quote.total) ||
+    quote.subtotal < 0 ||
+    quote.shipping < 0 ||
+    quote.total !== quote.subtotal + quote.shipping
+  ) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Checkout quote is invalid");
   }
   const order = await commerce.createStoreOrders({
     idempotency_key: idempotencyKey,

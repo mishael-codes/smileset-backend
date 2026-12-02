@@ -2,6 +2,7 @@ import { MedusaError } from "@medusajs/framework/utils";
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 
 import { BOOKING_MODULE } from "../../../../modules/booking";
+import { getPaystackConfig, toPaystackAmount } from "../../../../lib/paystack";
 
 type Booking = {
   id: string;
@@ -53,21 +54,6 @@ type PaystackResponse = {
     reference: string;
   };
 };
-
-function getPaystackConfig() {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  const currency = process.env.PAYSTACK_CURRENCY || "NGN";
-  const callbackUrl = process.env.PAYSTACK_CALLBACK_URL;
-
-  if (!secretKey || !callbackUrl) {
-    throw new MedusaError(
-      MedusaError.Types.INVALID_DATA,
-      "Paystack is not configured",
-    );
-  }
-
-  return { secretKey, currency, callbackUrl };
-}
 
 async function paystackRequest<T>(
   path: string,
@@ -140,7 +126,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       method: "POST",
       body: JSON.stringify({
         email: booking.email,
-        amount: booking.payment_amount,
+        amount: toPaystackAmount(booking.payment_amount),
         currency: booking.payment_currency || currency,
         callback_url: callbackUrl,
         metadata: { booking_id: booking.id },
