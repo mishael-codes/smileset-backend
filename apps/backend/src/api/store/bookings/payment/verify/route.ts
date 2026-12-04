@@ -2,7 +2,10 @@ import { MedusaError } from "@medusajs/framework/utils";
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 
 import { BOOKING_MODULE } from "../../../../../modules/booking";
-import { toPaystackAmount } from "../../../../../lib/paystack";
+import {
+  arePaystackCurrenciesEqual,
+  isBookingPaystackAmountValid,
+} from "../../../../../lib/paystack";
 
 type Booking = {
   id: string;
@@ -68,10 +71,6 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   );
   const result = (await response.json()) as PaystackVerifyResponse;
   const payment = result.data;
-  const expectedAmount = booking.payment_amount == null
-    ? null
-    : toPaystackAmount(booking.payment_amount);
-
   if (
     !response.ok ||
     !result.status ||
@@ -79,8 +78,11 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     payment.status !== "success" ||
     payment.reference !== reference ||
     payment.reference !== booking.payment_reference ||
-    payment.amount !== expectedAmount ||
-    payment.currency !== (booking.payment_currency || currency) ||
+    !isBookingPaystackAmountValid(booking.payment_amount ?? 0, payment.amount) ||
+    !arePaystackCurrenciesEqual(
+      payment.currency,
+      booking.payment_currency || currency,
+    ) ||
     payment.metadata?.booking_id !== booking.id
   ) {
     throw new MedusaError(

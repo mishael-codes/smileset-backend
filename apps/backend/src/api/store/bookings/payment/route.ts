@@ -2,7 +2,7 @@ import { MedusaError } from "@medusajs/framework/utils";
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 
 import { BOOKING_MODULE } from "../../../../modules/booking";
-import { getPaystackConfig, toPaystackAmount } from "../../../../lib/paystack";
+import { getPaystackConfig } from "../../../../lib/paystack";
 
 type Booking = {
   id: string;
@@ -113,7 +113,12 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     return;
   }
 
-  if (!booking.payment_amount || booking.payment_amount <= 0) {
+  const paymentAmount = booking.payment_amount;
+  if (
+    typeof paymentAmount !== "number" ||
+    !Number.isSafeInteger(paymentAmount) ||
+    paymentAmount <= 0
+  ) {
     res
       .status(400)
       .json({ message: "Booking payment amount is not configured" });
@@ -126,8 +131,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       method: "POST",
       body: JSON.stringify({
         email: booking.email,
-        amount: toPaystackAmount(booking.payment_amount),
-        currency: booking.payment_currency || currency,
+        amount: paymentAmount,
+        currency: (booking.payment_currency || currency).toUpperCase(),
         callback_url: callbackUrl,
         metadata: { booking_id: booking.id },
       }),

@@ -17,7 +17,13 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   };
   const order = await commerce.retrieveStoreOrder(orderId);
   if (order.payment_status === "paid") {
-    res.json({ order });
+    res.json({
+      order: {
+        id: order.id,
+        status: order.status,
+        payment_status: order.payment_status,
+      },
+    });
     return;
   }
   if (order.payment_reference !== reference) {
@@ -44,5 +50,11 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     status: "paid",
     paid_at: new Date(),
   });
-  res.json({ order: updated });
+  res.json({
+    order: {
+      id: updated.id,
+      status: updated.status,
+      payment_status: updated.payment_status,
+    },
+  });
 }

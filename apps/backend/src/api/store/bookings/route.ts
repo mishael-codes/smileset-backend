@@ -1,4 +1,8 @@
-import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
+import {
+  AuthenticatedMedusaRequest,
+  MedusaRequest,
+  MedusaResponse,
+} from "@medusajs/framework/http";
 
 import { BOOKING_MODULE } from "../../../modules/booking";
 import { SERVICE_MODULE } from "../../../modules/service";
@@ -20,10 +24,24 @@ type BookingInput = {
 
 type BookingRow = {
   id?: string;
+  customer_id?: string | null;
   idempotency_key?: string | null;
   status?: string;
   service_id?: string;
+  service_name?: string | null;
   booking_time?: string;
+  full_name?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  booking_date?: string;
+  payment_status?: string;
+  payment_method?: string;
+  payment_amount?: number | null;
+  payment_currency?: string | null;
+  paid_at?: Date | null;
+  notes?: string | null;
+  created_at?: Date;
 };
 
 function minutesFromTime(value: string) {
@@ -71,52 +89,33 @@ export function validateBookingInput(input: BookingInput) {
   );
 }
 
-export async function GET(req: MedusaRequest, res: MedusaResponse) {
-  const {
-    date,
-    time,
-    service_id: serviceId,
-  } = req.query as {
-    date?: string;
-    time?: string;
-    service_id?: string;
-  };
-
-  if (!date || !time || !serviceId) {
-    res.status(400).json({
-      message: "date, time, and service_id are required",
-    });
-    return;
-  }
-
+export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
   const bookingService = req.scope.resolve(BOOKING_MODULE) as {
     listBookings: (filters: {
       booking_date?: string;
+      customer_id?: string;
       idempotency_key?: string;
     }) => Promise<BookingRow[]>;
   };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
-    res.status(400).json({ message: "date and time must use valid ISO date/time values" });
-    return;
-  }
-  const bookings = await bookingService.listBookings({ booking_date: date });
-  const requestedTime = minutesFromTime(time);
-  const isAvailable = bookings.every((booking) => {
-    if (
-      booking.status !== "confirmed" ||
-      booking.service_id !== serviceId ||
-      !booking.booking_time
-    ) {
-      return true;
-    }
-
-    return (
-      Math.abs(minutesFromTime(booking.booking_time) - requestedTime) >=
-      BOOKING_WINDOW_MINUTES
-    );
+  const bookings = await bookingService.listBookings({
+    customer_id: req.auth_context.actor_id,
   });
-
-  res.json({ available: isAvailable });
+  res.json({
+    bookings: bookings.map((booking) => ({
+      id: booking.id,
+      service_id: booking.service_id,
+      service_name: booking.service_name,
+      booking_date: booking.booking_date,
+      booking_time: booking.booking_time,
+      status: booking.status,
+      payment_status: booking.payment_status,
+      payment_method: booking.payment_method,
+      payment_amount: booking.payment_amount,
+      payment_currency: booking.payment_currency,
+      paid_at: booking.paid_at,
+      notes: booking.notes,
+    })),
+  });
 }
 
 export async function POST(req: MedusaRequest, res: MedusaResponse) {

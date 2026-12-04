@@ -3,20 +3,30 @@ import { loadEnv, defineConfig, MedusaError } from '@medusajs/framework/utils'
 loadEnv(process.env.NODE_ENV || 'development', process.cwd())
 
 if (process.env.NODE_ENV === "production") {
-  const requiredProductionSecrets = [
+  const requiredProductionConfiguration = [
     "DATABASE_URL",
     "JWT_SECRET",
     "COOKIE_SECRET",
     "PAYSTACK_SECRET_KEY",
+    "SUPABASE_URL",
   ];
-  const missingSecrets = requiredProductionSecrets.filter(
+  const missingConfiguration = requiredProductionConfiguration.filter(
     (name) => !process.env[name],
   );
 
-  if (missingSecrets.length > 0) {
+  if (missingConfiguration.length > 0) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
-      `Missing required production configuration: ${missingSecrets.join(", ")}`,
+      `Missing required production configuration: ${missingConfiguration.join(", ")}`,
+    );
+  }
+  if (!process.env.SUPABASE_URL?.startsWith("https://")) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "SUPABASE_URL must use HTTPS in production");
+  }
+  if (!process.env.SUPABASE_PUBLISHABLE_KEY && !process.env.SUPABASE_ANON_KEY) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY is required in production",
     );
   }
   for (const name of ["JWT_SECRET", "COOKIE_SECRET", "PAYSTACK_SECRET_KEY"]) {

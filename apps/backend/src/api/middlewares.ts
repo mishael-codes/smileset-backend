@@ -4,6 +4,9 @@ import {
   MedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http";
+import { wishlistMiddlewares } from "./store/account/wishlist/middlewares";
+import { reviewMiddlewares } from "./store/account/reviews/middlewares";
+import { supabaseCustomerAuth } from "./utils/supabase-customer-auth";
 
 type Bucket = { count: number; resetAt: number };
 
@@ -76,6 +79,8 @@ function requireAdminUser(req: MedusaRequest, res: MedusaResponse, next: MedusaN
 
 export default defineMiddlewares({
   routes: [
+    ...wishlistMiddlewares,
+    ...reviewMiddlewares,
     {
       matcher: "/store*",
       middlewares: [securityHeaders],
@@ -94,6 +99,30 @@ export default defineMiddlewares({
       matcher: "/store/orders*",
       methods: ["POST", "PATCH", "DELETE"],
       middlewares: [rateLimit(PUBLIC_MUTATION_LIMIT, "store-orders")],
+    },
+    {
+      matcher: "/store/orders",
+      methods: ["POST"],
+      middlewares: [supabaseCustomerAuth(false)],
+    },
+    {
+      matcher: "/store/bookings",
+      methods: ["GET"],
+      middlewares: [supabaseCustomerAuth(true)],
+    },
+    {
+      matcher: "/store/bookings",
+      methods: ["POST"],
+      middlewares: [supabaseCustomerAuth(false)],
+    },
+    {
+      matcher: "/store/account*",
+      middlewares: [supabaseCustomerAuth(true)],
+    },
+    {
+      matcher: "/store/account*",
+      methods: ["POST", "DELETE"],
+      middlewares: [rateLimit(PUBLIC_MUTATION_LIMIT, "store-account")],
     },
     {
       matcher: "/store/paystack*",

@@ -1,5 +1,8 @@
+import {
+  MedusaRequest,
+  MedusaResponse,
+} from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
-import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 
 import { COMMERCE_MODULE } from "../../../modules/commerce";
 import { getPaystackConfig, toPaystackAmount } from "../../../lib/paystack";
@@ -56,11 +59,14 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   };
   const existing = await commerce.listStoreOrders({ idempotency_key: idempotencyKey });
   if (existing[0]?.payment_authorization_url) {
-    res.json({ order: existing[0], authorization: {
-      authorization_url: existing[0].payment_authorization_url,
-      access_code: existing[0].payment_access_code,
-      reference: existing[0].payment_reference,
-    }});
+    res.json({
+      order: { id: existing[0].id, status: existing[0].status },
+      authorization: {
+        authorization_url: existing[0].payment_authorization_url,
+        access_code: existing[0].payment_access_code,
+        reference: existing[0].payment_reference,
+      },
+    });
     return;
   }
   const quote = await commerce.retrieveCheckoutQuote(body.quote_id);
@@ -90,7 +96,9 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     shipping: quote.shipping,
     total: quote.total,
     currency_code: quote.currency_code,
-    customer_id: (req as MedusaRequest & { auth_context?: { actor_id?: string } }).auth_context?.actor_id || null,
+    customer_id:
+      (req as MedusaRequest & { auth_context?: { actor_id?: string } }).auth_context
+        ?.actor_id || null,
   });
   const authorization = await initializePaystack(order.email, order.total, order.currency_code, order.id);
   const updatedOrder = await commerce.updateStoreOrders({
@@ -100,5 +108,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     payment_authorization_url: authorization.authorization_url,
     payment_access_code: authorization.access_code,
   });
-  res.status(201).json({ order: updatedOrder, authorization });
+  res.status(201).json({
+    order: { id: updatedOrder.id, status: updatedOrder.status },
+    authorization,
+  });
 }

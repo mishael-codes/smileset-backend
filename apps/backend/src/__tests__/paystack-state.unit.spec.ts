@@ -5,7 +5,11 @@ import {
   shouldReusePendingPaystackPayment,
 } from "../api/store/bookings/payment/route";
 import { validateBookingInput } from "../api/store/bookings/route";
-import { toPaystackAmount } from "../lib/paystack";
+import {
+  arePaystackCurrenciesEqual,
+  isBookingPaystackAmountValid,
+  toPaystackAmount,
+} from "../lib/paystack";
 
 describe("paystack booking state helpers", () => {
   it("converts whole NGN amounts to Paystack kobo", () => {
@@ -17,6 +21,18 @@ describe("paystack booking state helpers", () => {
     expect(() => toPaystackAmount(1.5)).toThrow();
     expect(() => toPaystackAmount(-1)).toThrow();
     expect(() => toPaystackAmount(Number.MAX_SAFE_INTEGER)).toThrow();
+  });
+
+  it("verifies booking amounts in kobo and accepts pending legacy authorizations", () => {
+    expect(isBookingPaystackAmountValid(12500, 12500)).toBe(true);
+    expect(isBookingPaystackAmountValid(12500, 1_250_000)).toBe(true);
+    expect(isBookingPaystackAmountValid(12500, 12501)).toBe(false);
+    expect(isBookingPaystackAmountValid(1.5, 150)).toBe(false);
+  });
+
+  it("compares Paystack currencies without case sensitivity", () => {
+    expect(arePaystackCurrenciesEqual("NGN", "ngn")).toBe(true);
+    expect(arePaystackCurrenciesEqual("USD", "NGN")).toBe(false);
   });
 
   it("reuses an in-flight payment when the authorization details already exist", () => {

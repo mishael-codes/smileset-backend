@@ -25,6 +25,39 @@ export function toPaystackAmount(amountInNaira: unknown) {
   return amountInKobo;
 }
 
+export function isBookingPaystackAmountValid(
+  amountInKobo: unknown,
+  verifiedAmount: unknown,
+) {
+  if (
+    typeof amountInKobo !== "number" ||
+    !Number.isSafeInteger(amountInKobo) ||
+    amountInKobo <= 0 ||
+    typeof verifiedAmount !== "number" ||
+    !Number.isSafeInteger(verifiedAmount)
+  ) {
+    return false;
+  }
+
+  // Older booking links multiplied an amount already stored in kobo again.
+  const legacyAmount = amountInKobo * KOBO_PER_NAIRA;
+  return (
+    verifiedAmount === amountInKobo ||
+    (Number.isSafeInteger(legacyAmount) && verifiedAmount === legacyAmount)
+  );
+}
+
+export function arePaystackCurrenciesEqual(
+  actualCurrency: unknown,
+  expectedCurrency: unknown,
+) {
+  return (
+    typeof actualCurrency === "string" &&
+    typeof expectedCurrency === "string" &&
+    actualCurrency.trim().toUpperCase() === expectedCurrency.trim().toUpperCase()
+  );
+}
+
 export function getPaystackConfig() {
   const secretKey = process.env.PAYSTACK_SECRET_KEY?.trim();
   const currency = process.env.PAYSTACK_CURRENCY?.trim() || "NGN";
